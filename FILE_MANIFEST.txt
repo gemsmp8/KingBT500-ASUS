@@ -1,0 +1,327 @@
+================================================================================
+COMPLETE FILE MANIFEST - KingBT500-ASUS Stage 1 Repository
+================================================================================
+
+DIRECTORY STRUCTURE
+===================
+
+KingBT500-ASUS/
+├── .github/
+│   └── workflows/
+│       └── build.yml                          (GitHub Actions build workflow)
+├── patches/
+│   ├── Info.plist.upstream                    (Upstream Info.plist baseline)
+│   └── asus-usb-bt500.patch                   (Reproducible ASUS modification diff)
+├── scripts/
+│   ├── README.md
+│   ├── build.sh
+│   ├── capture_scan.sh
+│   ├── check_after_reboot.sh
+│   ├── install_to_efi.sh
+│   ├── live_test.sh
+│   ├── load_test.sh
+│   └── verify.sh
+├── .gitignore
+├── CFBundleVersion                            (Not present; ignore if exists)
+├── FILE_MANIFEST.txt                          (this file)
+├── Info.plist                                 (ASUS-modified device personality)
+├── LICENSE                                    (GPL-2.0-or-later)
+├── Makefile                                   (Build system, unchanged)
+├── README.md                                  (Upstream documentation)
+├── RTLBluetoothFirmware.cpp                   (Firmware uploader, unchanged)
+├── RTLBluetoothFirmware.hpp                   (Header, unchanged)
+├── STAGE_1_BUILD_VALIDATION.txt               (This stage procedure)
+├── UPSTREAM_COMMIT.txt                        (Upstream verification)
+├── VERIFICATION_AND_TESTING.txt               (Testing protocol)
+├── _config.yml                                (Jekyll config, upstream)
+├── embed_firmware.py                          (Firmware embedder, unchanged)
+└── kmod_info.c                                (Kernel module info, unchanged)
+
+================================================================================
+FILE DESCRIPTIONS
+================================================================================
+
+STAGE 1 DOCUMENTATION (READ THESE FIRST)
+--------
+
+STAGE_1_BUILD_VALIDATION.txt
+  - What is included/excluded in this package
+  - What this stage does (remote build validation)
+  - What this stage doesn't do (hardware testing)
+  - Success criteria
+  - Next steps after build succeeds
+  - Troubleshooting guidance
+
+  Read this to understand: "What am I doing right now?"
+
+UPSTREAM_COMMIT.txt
+  - Upstream repository URL (bennetzakaria/RTLBluetoothFirmware)
+  - How to verify upstream source hasn't been modified
+  - Location of ASUS modification (patches/asus-usb-bt500.patch)
+  - Note about Git history (this is not a fork)
+
+  Read this to verify: "Is the source really upstream?"
+
+VERIFICATION_AND_TESTING.txt
+  - Complete testing protocol (Stages 1, 2, 3)
+  - What has been verified (cloud environment)
+  - What hasn't been tested (hardware requirements)
+  - User testing procedures for Tahoe system
+  - Safety guarantees
+  - Honest assessment of what we know/don't know
+
+  Read this to understand: "What has been tested? What hasn't?"
+
+FILE_MANIFEST.txt
+  - This file
+  - Complete directory structure
+  - File descriptions
+
+  Read this to understand: "What files are in this package?"
+
+================================================================================
+
+SOURCE CODE (UNCHANGED FROM UPSTREAM)
+--------
+
+RTLBluetoothFirmware.cpp (24,918 bytes)
+  - Main kernel extension implementation
+  - Firmware upload logic
+  - USB HCI communication
+  - Status: IDENTICAL to upstream
+
+RTLBluetoothFirmware.hpp (6,898 bytes)
+  - Header definitions
+  - RTL8761BU ROM identity constants
+  - USB HCI interface definitions
+  - Status: IDENTICAL to upstream
+
+kmod_info.c (972 bytes)
+  - Kernel module metadata
+  - KMOD_EXPLICIT_DECL export
+  - Status: IDENTICAL to upstream
+
+Makefile (2,387 bytes)
+  - Build system
+  - Compiler flags for macOS kernel extension
+  - Firmware embedding and signing
+  - Status: IDENTICAL to upstream
+
+embed_firmware.py (2,667 bytes)
+  - Firmware download and embedding script
+  - Downloads from linux-firmware (kernel.org)
+  - Validates firmware signatures
+  - Status: IDENTICAL to upstream
+
+LICENSE (17,984 bytes)
+  - GPL-2.0-or-later
+  - Status: IDENTICAL to upstream
+
+README.md (7,836 bytes)
+  - Upstream project documentation
+  - Hardware compatibility information
+  - Feature status table
+  - Build and installation instructions (upstream)
+  - Status: IDENTICAL to upstream
+
+_config.yml (411 bytes)
+  - Jekyll configuration for GitHub Pages
+  - Status: IDENTICAL to upstream
+
+================================================================================
+
+ASUS MODIFICATION
+--------
+
+Info.plist (3,038 bytes)
+  - Device matching configuration
+  - Original: TP-Link UB500 personality only
+  - Modified: Added ASUS USB-BT500 personality (VID 0x0B05, PID 0x190E)
+  - Everything else: IDENTICAL to upstream
+
+  To verify modification:
+    wc -l Info.plist → 103 lines (original: 76 lines)
+    grep RTLBluetoothFirmware_ASUS_USB_BT500 Info.plist → 1 match
+
+patches/Info.plist.upstream (2,378 bytes)
+  - Baseline Info.plist without ASUS modification
+  - Used to generate asus-usb-bt500.patch
+  - For reference and verification only
+
+patches/asus-usb-bt500.patch
+  - Unified diff showing ASUS modification
+  - Can be applied to Info.plist.upstream to reproduce current Info.plist
+  - To verify:
+    cp patches/Info.plist.upstream Info.plist
+    patch -p1 < patches/asus-usb-bt500.patch
+    cmp Info.plist patches/../../Info.plist (no output = identical)
+
+================================================================================
+
+BUILD SYSTEM
+--------
+
+.github/workflows/build.yml
+  - GitHub Actions workflow (triggered on push to main/master)
+  - Runs on: macos-14 (GitHub-hosted runner)
+  - Steps:
+    1. Checkout code
+    2. Check environment (xcode-select, clang++, python3)
+    3. Build kext (make clean && make)
+    4. Verify kext bundle exists
+    5. Verify binary is x86_64 Mach-O
+    6. Verify _kmod_info symbol present
+    7. Generate SHA256 checksum
+    8. Upload artifacts on success
+    9. Upload build log always (for debugging)
+
+  To test locally (macOS only):
+    make clean && make
+
+================================================================================
+
+UPSTREAM SCRIPTS
+--------
+
+scripts/build.sh
+  - Build helper script (from upstream)
+  - Status: UNCHANGED
+
+scripts/verify.sh
+  - Verification script (from upstream)
+  - Status: UNCHANGED
+
+scripts/install_to_efi.sh
+  - EFI installation helper (from upstream)
+  - Status: UNCHANGED
+  - Note: Installation is user's responsibility
+
+scripts/README.md
+  - Script documentation (from upstream)
+  - Status: UNCHANGED
+
+scripts/capture_scan.sh
+scripts/check_after_reboot.sh
+scripts/live_test.sh
+scripts/load_test.sh
+  - Testing helper scripts (from upstream)
+  - Status: UNCHANGED
+
+================================================================================
+
+WHAT'S NOT HERE
+--------
+
+ASUS_BUILD_INSTRUCTIONS.md
+  - Installation procedure (provided after build succeeds)
+  - Currently in /home/user/, not in repo yet
+
+DEPLOYMENT_README.md
+  - EFI deployment guide (provided after build succeeds)
+  - Currently in /home/user/, not in repo yet
+
+Firmware Binaries
+  - rtl8761bu_fw.bin (NOT redistributed per Realtek license)
+  - rtl8761bu_config.bin (NOT redistributed per Realtek license)
+  - Downloaded by embed_firmware.py at build time from kernel.org
+
+Precompiled Kext
+  - RTLBluetoothFirmware.kext (NOT in repo; built by GitHub Actions)
+  - Downloaded from Actions artifacts after build completes
+
+================================================================================
+
+FILE VERIFICATION CHECKSUMS
+================================================================================
+
+Upstream source files (byte-identical verification):
+
+To verify upstream source:
+  1. Clone upstream repository:
+     git clone https://github.com/bennetzakaria/RTLBluetoothFirmware.git upstream-ref
+
+  2. Compare each file:
+     diff RTLBluetoothFirmware.cpp upstream-ref/RTLBluetoothFirmware.cpp
+     (no output = identical)
+
+     diff RTLBluetoothFirmware.hpp upstream-ref/RTLBluetoothFirmware.hpp
+     (no output = identical)
+
+     diff kmod_info.c upstream-ref/kmod_info.c
+     (no output = identical)
+
+     diff Makefile upstream-ref/Makefile
+     (no output = identical)
+
+     diff embed_firmware.py upstream-ref/embed_firmware.py
+     (no output = identical)
+
+Patch Verification:
+
+  1. Create clean baseline copy:
+     cp patches/Info.plist.upstream Info.plist
+
+  2. Apply patch:
+     patch -p1 < patches/asus-usb-bt500.patch
+
+  3. Verify result matches current Info.plist:
+     diff Info.plist patches/../../Info.plist
+     (no output = patch is correct and reproducible)
+
+================================================================================
+
+TOTAL PACKAGE SIZE ESTIMATE
+==============
+
+Source files:          ~65 KB
+Documentation:        ~25 KB
+GitHub Actions:       ~3 KB
+Patch files:          ~2 KB
+Scripts:              ~10 KB
+Other:                ~2 KB
+────────────────────────────
+Total uncompressed:   ~107 KB
+Total compressed:     ~25 KB (with gzip)
+
+Note: Firmware binaries are NOT included (downloaded at build time)
+
+================================================================================
+
+INSTALLATION INSTRUCTIONS
+================
+
+These are NOT included in Stage 1 (build validation only).
+
+Stage 1 (This delivery):
+  - Download files
+  - Push to GitHub
+  - Wait for build to complete (~10 minutes)
+  - Verify checksum and binary architecture
+
+Stage 2 (After successful build):
+  - ASUS_BUILD_INSTRUCTIONS.md will be provided
+  - Contains EFI installation steps
+  - Mount EFI partition
+  - Place kext in EFI/OC/Kexts/
+  - Run ProperTree OC Snapshot
+  - Reboot
+
+Stage 3 (On your Tahoe system):
+  - Check boot log (ROM version verification)
+  - Test Bluetooth functionality
+
+================================================================================
+
+NEXT STEPS
+================
+
+1. Download this entire directory
+2. Read: STAGE_1_BUILD_VALIDATION.txt
+3. Read: UPSTREAM_COMMIT.txt
+4. Read: VERIFICATION_AND_TESTING.txt
+5. Verify upstream source (optional but recommended)
+6. Push to GitHub (follow git commands in /home/user/GIT_PUSH_INSTRUCTIONS.txt)
+7. Monitor GitHub Actions build
+8. After build completes: Download artifacts and verify checksum
+
+================================================================================

@@ -1,0 +1,223 @@
+================================================================================
+STAGE 1: REMOTE BUILD VALIDATION (This Delivery)
+================================================================================
+
+WHAT IS INCLUDED IN THIS PACKAGE
+=================================
+
+Source Code:
+  ✓ RTLBluetoothFirmware.cpp (unchanged from upstream)
+  ✓ RTLBluetoothFirmware.hpp (unchanged from upstream)
+  ✓ kmod_info.c (unchanged from upstream)
+  ✓ Makefile (unchanged from upstream)
+  ✓ embed_firmware.py (unchanged from upstream)
+  ✓ LICENSE (GPL-2.0-or-later)
+  ✓ README.md (upstream documentation)
+  ✓ scripts/ directory (upstream helper scripts)
+
+ASUS Modification:
+  ✓ Info.plist (modified to include ASUS USB-BT500)
+  ✓ patches/asus-usb-bt500.patch (reproducible diff)
+  ✓ patches/Info.plist.upstream (baseline reference)
+  ✓ UPSTREAM_COMMIT.txt (verification instructions)
+
+GitHub Actions:
+  ✓ .github/workflows/build.yml (remote build on macOS-14)
+
+Documentation:
+  ✓ VERIFICATION_AND_TESTING.txt (testing protocol)
+  ✓ STAGE_1_BUILD_VALIDATION.txt (this file)
+
+WHAT IS NOT INCLUDED IN THIS PACKAGE
+======================================
+
+Installation Instructions:
+  ✗ ASUS_BUILD_INSTRUCTIONS.md (will be provided after build succeeds)
+  ✗ EFI installation procedures (not part of build validation)
+  ✗ OpenCore configuration examples (user's system is unique)
+
+Boot Validation Instructions:
+  ✗ Tahoe boot log analysis (requires hardware)
+  ✗ ROM version verification procedures (requires user hardware)
+  ✗ Hardware compatibility testing (requires user hardware)
+
+Bluetooth Functionality Testing:
+  ✗ Bluetooth pairing instructions (Stage 2 only)
+  ✗ Audio/HID testing procedures (Stage 2 only)
+  ✗ System Preferences integration (Stage 2 only)
+
+Why These Are Excluded:
+  - This stage is REMOTE ONLY (no local hardware needed)
+  - Installation happens ONLY after build succeeds
+  - Boot testing happens ONLY on user's Tahoe system
+  - Bluetooth functionality testing happens AFTER successful boot
+
+================================================================================
+WHAT THIS STAGE DOES
+================================================================================
+
+Objective: Verify that the source code builds correctly to a valid kernel extension
+
+Step 1: Push Code to GitHub
+  - User clones gemsmp8/KingBT500-ASUS repository
+  - User downloads files from this package
+  - User commits with provided git commands
+  - User pushes to main branch
+
+Step 2: GitHub Actions Builds
+  - GitHub-hosted runner (macos-14) automatically starts
+  - Runs: make clean && make
+  - Generates: RTLBluetoothFirmware.kext binary
+
+Step 3: Workflow Validates
+  - ✓ Kext bundle exists (not a placeholder)
+  - ✓ Binary is x86_64 Mach-O (correct architecture)
+  - ✓ _kmod_info symbol present (required for kernel module)
+  - ✓ SHA256 checksum generated (for integrity verification)
+
+Step 4: Artifacts Available
+  - RTLBluetoothFirmware.kext/ (the compiled kernel extension)
+  - RTLBluetoothFirmware.sha256 (integrity verification)
+  - build-log (debug information if anything fails)
+
+================================================================================
+WHAT THIS STAGE DOES NOT DO
+================================================================================
+
+Hardware Testing:
+  ✗ Does NOT test on ASUS USB-BT500 adapter
+  ✗ Does NOT verify ASUS uses RTL8761BU
+  ✗ Does NOT test USB interface compatibility
+  ✗ Does NOT boot any macOS system
+
+Installation:
+  ✗ Does NOT modify user's EFI partition
+  ✗ Does NOT change OpenCore configuration
+  ✗ Does NOT install anything on user's system
+
+Functionality Testing:
+  ✗ Does NOT test Bluetooth pairing
+  ✗ Does NOT test audio functionality
+  ✗ Does NOT verify device appears in System Preferences
+  ✗ Does NOT verify end-to-end Bluetooth
+
+Why Not:
+  - Cloud environment cannot access user hardware
+  - User hardware is unique (Tahoe config, USB ports, etc.)
+  - Build validation is separate from hardware validation
+  - Installation is user's responsibility (safety critical)
+
+================================================================================
+SUCCESS CRITERIA FOR THIS STAGE
+================================================================================
+
+Build Succeeds (Green Checkmark):
+  ✓ Workflow completes without error
+  ✓ Artifact contains kext binary
+  ✓ Binary passes architecture check (x86_64)
+  ✓ _kmod_info symbol present
+  ✓ SHA256 checksum generated
+
+  Next Step: User proceeds to Stage 2 (hardware verification)
+
+Build Fails (Red X):
+  ✗ Workflow exits with error
+  ✗ Check build log for compiler/linker errors
+  ✗ Investigate Makefile or dependency issues
+
+  Possible Causes:
+  - Makefile syntax error
+  - Missing compiler flags
+  - Incompatible clang++ version
+  - (Not a hardware issue)
+
+================================================================================
+NEXT STEPS (After Successful Build)
+================================================================================
+
+1. Download Artifacts from GitHub Actions
+   - Go to: https://github.com/gemsmp8/KingBT500-ASUS/actions
+   - Find: Latest "Build RTLBluetoothFirmware Kext" run
+   - Download: RTLBluetoothFirmware-kext artifact
+
+2. Verify Checksum and Architecture
+   - shasum -a 256 -c RTLBluetoothFirmware.sha256
+   - file RTLBluetoothFirmware.kext/Contents/MacOS/RTLBluetoothFirmware
+   - Should show: "Mach-O 64-bit executable x86_64"
+
+3. Wait for Installation Instructions
+   - ASUS_BUILD_INSTRUCTIONS.md will be provided after build succeeds
+   - Contains step-by-step EFI installation procedures
+   - Includes OpenCore configuration examples
+   - Explains how to verify kext is loaded
+
+4. Boot Your Tahoe System (Stage 2)
+   - Install kext in EFI/OC/Kexts/ following instructions
+   - Reboot
+   - Verify ROM version in boot log (hardware validation)
+   - Check if device appears in Bluetooth settings
+
+5. Test Bluetooth Functionality (Stage 3)
+   - Only if Stage 2 hardware verification succeeds
+   - Test pairing with Bluetooth device
+   - Test audio/HID if applicable
+
+================================================================================
+IMPORTANT REMINDERS
+================================================================================
+
+1. BUILD SUCCESS ≠ HARDWARE SUCCESS
+   Green checkmark means: Code compiles correctly
+   Green checkmark does NOT mean: It will work on ASUS adapter
+
+2. ASUS VERIFICATION HAPPENS AT BOOT
+   You will know immediately if ASUS is RTL8761BU or not
+   Boot log will show ROM version (hci_ver, hci_rev, lmp_subver)
+
+3. INSTALLATION IS YOUR RESPONSIBILITY
+   This kext is unsigned (ad-hoc signed)
+   Installation requires understanding of OpenCore and EFI
+   Backup your config.plist before making changes
+
+4. TESTING IS NON-DESTRUCTIVE
+   If anything goes wrong, uninstall and reboot
+   Firmware is volatile (recovers on reboot)
+   No permanent damage possible
+
+5. DO NOT CLAIM SUCCESS UNTIL VERIFIED
+   Build success: Code compiles (today)
+   Hardware verification: ROM confirmed at boot (on your system)
+   Bluetooth working: Device pairs and functions (on your system)
+
+================================================================================
+TROUBLESHOOTING THIS STAGE
+================================================================================
+
+If GitHub Actions Build Fails:
+
+1. Check build log for error messages
+2. Common issues:
+   - Makefile syntax error (not in source files, so unlikely)
+   - Missing compiler flags (not in our changes, so unlikely)
+   - Network error downloading firmware (can retry)
+
+3. This is NOT a hardware issue
+   - Build happens on GitHub's macOS-14 runner
+   - Nothing to do with ASUS adapter or your system
+
+4. Contact upstream project if build fails persistently
+   - This kext is from bennetzakaria/RTLBluetoothFirmware
+   - If upstream build works but ours doesn't, check Info.plist changes
+
+If Build Succeeds But Hardware Doesn't Work:
+
+1. That's normal and expected
+   - Build validation and hardware validation are separate
+   - See STAGE 2 and STAGE 3 testing procedures
+
+2. Do NOT try to debug hardware issues without boot log
+   - Boot log will tell you exactly what went wrong
+   - ROM version will confirm if ASUS is RTL8761BU
+   - USB errors will show if interface is incompatible
+
+================================================================================

@@ -1,0 +1,93 @@
+name: Build RTLBluetoothFirmware Kext
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check environment
+        run: |
+          echo "Xcode version:"
+          xcode-select -p
+          echo ""
+          echo "clang++ version:"
+          clang++ --version
+          echo ""
+          echo "python3 version:"
+          python3 --version
+
+      - name: Build kext
+        run: |
+          make clean && make 2>&1 | tee build.log
+          BUILD_RESULT=${PIPESTATUS[0]}
+          if [ $BUILD_RESULT -ne 0 ]; then
+            echo "BUILD FAILED: Exit code $BUILD_RESULT"
+            exit 1
+          fi
+
+      - name: Verify kext bundle exists
+        run: |
+          if [ ! -d "RTLBluetoothFirmware.kext" ]; then
+            echo "ERROR: Kext bundle not found at RTLBluetoothFirmware.kext"
+            exit 1
+          fi
+          echo "✓ Kext bundle exists"
+
+      - name: Verify binary architecture
+        run: |
+          BINARY="RTLBluetoothFirmware.kext/Contents/MacOS/RTLBluetoothFirmware"
+          if [ ! -f "$BINARY" ]; then
+            echo "ERROR: Binary not found at $BINARY"
+            exit 1
+          fi
+          FILE_OUTPUT=$(file "$BINARY")
+          echo "Binary file type: $FILE_OUTPUT"
+          if ! echo "$FILE_OUTPUT" | grep -q "x86_64"; then
+            echo "ERROR: Binary is not x86_64"
+            exit 1
+          fi
+          echo "✓ Binary is x86_64 Mach-O"
+
+      - name: Verify kernel module symbol
+        run: |
+          BINARY="RTLBluetoothFirmware.kext/Contents/MacOS/RTLBluetoothFirmware"
+          NM_OUTPUT=$(nm "$BINARY" | grep _kmod_info)
+          if [ -z "$NM_OUTPUT" ]; then
+            echo "ERROR: _kmod_info symbol not found"
+            exit 1
+          fi
+          echo "✓ _kmod_info symbol present:"
+          echo "$NM_OUTPUT"
+
+      - name: Generate SHA256 checksum
+        run: |
+          shasum -a 256 RTLBluetoothFirmware.kext/Contents/MacOS/RTLBluetoothFirmware > RTLBluetoothFirmware.sha256
+          cat RTLBluetoothFirmware.sha256
+
+      - name: Upload artifacts (on success)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RTLBluetoothFirmware-kext
+          path: |
+            RTLBluetoothFirmware.kext/
+            RTLBluetoothFirmware.sha256
+          retention-days: 30
+
+      - name: Upload build log (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
