@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 RES=ROOT/"Resources"
 FILES={"rtl8761bu_fw.bin":("1d7a9597349ad89344fa16c1913d3e39e9a12e966e417ca16871bc79bbe59edb",44484),"rtl8761bu_config.bin":("6c28a3f07c6a30ed208c4b64862a23f02b7d93543ea980edd24df16bab45095f",6)}
-BASES=("https://raw.githubusercontent.com/torvalds/linux-firmware/main/rtl_bt/","https://raw.githubusercontent.com/gevuz/RTL8761BTFirmware/main/firmware/")
+BASES=("https://kernel.googlesource.com/pub/scm/linux/kernel/git/firmware/linux-firmware/+/refs/tags/20260221/rtl_bt/","https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/rtl_bt/")
 def main():
  RES.mkdir(exist_ok=True); data={}
  for name,(expected,size) in FILES.items():
@@ -16,8 +16,13 @@ def main():
    errors=[]
    for base in BASES:
     try:
-     req=urllib.request.Request(base+name,headers={"User-Agent":"KingBT500-ASUS"})
+     url=base+name
+     if "googlesource.com" in base: url += "?format=TEXT"
+     req=urllib.request.Request(url,headers={"User-Agent":"KingBT500-ASUS"})
      with urllib.request.urlopen(req,timeout=60) as response: raw=response.read()
+     if "googlesource.com" in base:
+      import base64
+      raw=base64.b64decode(raw)
      break
     except Exception as e: errors.append(str(e))
    else: sys.exit(f"Could not download {name}: {'; '.join(errors)}")
