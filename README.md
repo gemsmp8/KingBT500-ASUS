@@ -32,7 +32,7 @@ establish macOS physical functionality for every ASUS hardware revision.
 ## Requirements and OpenCore
 
 Requires macOS 26 Tahoe on Intel x86_64, OpenCore, Lilu and BlueToolFixup from
-[acidanthera/BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM). Use
+[BrcmPatchRAM releases (BlueToolFixup)](https://github.com/acidanthera/BrcmPatchRAM/releases/latest) and [Lilu releases](https://github.com/acidanthera/Lilu/releases/latest). Use
 proper USB mapping and load in order: Lilu, BlueToolFixup, ASUSBT500Firmware.
 Do not inject other firmware loaders for the same controller.
 
