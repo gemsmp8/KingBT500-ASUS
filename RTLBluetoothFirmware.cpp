@@ -120,8 +120,8 @@ IOReturn ASUSBT500Firmware::runFirmwareUpload()
             else
                 IOLog(DRV ": chip unresponsive after vendor reset "
                       "(0x%08X) — leaving device as-is\n", ret);
-            setProperty("RTL-Status", "skipped (not in ROM mode)");
-            return kIOReturnSuccess;
+            setProperty("RTL-Status", "error (could not verify ROM reset)");
+            return kIOReturnIOError;
         }
     }
 
@@ -156,10 +156,15 @@ IOReturn ASUSBT500Firmware::runFirmwareUpload()
         if (isRomMode(ver))
             IOLog(DRV ": WARNING — version unchanged, patch may not be active\n");
     } else {
-        IOLog(DRV ": post-download version read failed: 0x%08X "
-              "(fragments all ACKed, continuing)\n", ret);
+        IOLog(DRV ": ERROR post-download version read failed: 0x%08X\n", ret);
+        return ret;
     }
 
+    if (isRomMode(ver)) {
+        IOLog(DRV ": ERROR firmware upload did not change ROM identity\n");
+        return kIOReturnIOError;
+    }
+    setProperty("RTL-Status", "firmware uploaded and version changed");
     return kIOReturnSuccess;
 }
 
@@ -478,6 +483,7 @@ IOReturn ASUSBT500Firmware::hciCmdSync(uint16_t opcode,
         *evtLen = len;
         return kIOReturnSuccess;
     }
+    IOLog(DRV ": opcode 0x%04X timed out waiting for completion after %u events\n", opcode, EVT_MAX_ATTEMPTS);
     return kIOReturnTimeout;
 }
 
