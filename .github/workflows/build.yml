@@ -31,7 +31,7 @@ jobs:
           plutil -lint "$B/Contents/Info.plist"
           file "$BIN" | tee macho.txt
           file "$BIN" | grep -q 'x86_64'
-          lipo -verify_arch x86_64 "$BIN"
+          lipo "$BIN" -verify_arch x86_64
           nm -arch x86_64 "$BIN" | grep -q '_kmod_info'
           /usr/libexec/PlistBuddy -c 'Print :OSBundleLibraries:com.apple.iokit.IOUSBHostFamily' "$B/Contents/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :IOKitPersonalities:ASUS_USB_BT500_RTL8761BUV:idVendor' "$B/Contents/Info.plist" | grep -q 2821
