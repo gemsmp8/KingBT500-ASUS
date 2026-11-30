@@ -1,173 +1,84 @@
-# RTLBluetoothFirmware
+# KingBT500-ASUS (experimental)
 
-Realtek RTL8761B / RTL8761BU Bluetooth firmware loader for macOS (OpenCore Hackintosh).
+Experimental macOS firmware initializer for ASUS USB-BT500 (USB VID:PID
+`0b05:190e`), derived from the GPL-2.0-or-later
+[bennetzakaria/RTLBluetoothFirmware](https://github.com/bennetzakaria/RTLBluetoothFirmware)
+project. Firmware upload is the kernel extension's job; macOS Bluetooth services,
+with BlueToolFixup, handle pairing, authentication, encryption, keys, ACL/SCO and
+reconnection after the controller is handed off.
 
-Makes the TP-Link UB500 (and other RTL8761BU USB dongles) work as a real
-Bluetooth controller on macOS 12–26 by uploading the Realtek firmware at boot —
-the same approach Linux's `btrtl` driver uses, reimplemented as an IOKit kext.
+## Hardware evidence
 
-The RTL8761BU ships with no firmware. Linux uploads `rtl8761bu_fw.bin` via HCI
-vendor commands before the generic Bluetooth stack takes over; macOS has no
-driver that does this, which is why the usual advice is to replace the adapter
-with a Broadcom one. This kext performs the firmware upload, then hands the
-controller to macOS's own `bluetoothd` (patched by BlueToolFixup).
+Linux upstream's `btusb.c` identifies `0b05:190e` as ASUS USB-BT500 and
+enables Realtek wideband-speech support. The upstream Linux Realtek table maps
+the RTL8761BU/V USB controller to ROM identity `hci_ver=0x0a`,
+`hci_rev=0x000b`, `lmp_subver=0x8761`, and firmware `rtl8761bu_fw` plus
+configuration. [Linux btusb.c](https://github.com/torvalds/linux/blob/master/drivers/bluetooth/btusb.c),
+[Linux btrtl.c](https://github.com/torvalds/linux/blob/master/drivers/bluetooth/btrtl.c),
+[upstream ASUS device patch](https://lists.ubuntu.com/archives/kernel-team/2022-June/130847.html).
+This supports using the UB500-family image and HCI upload flow. It does not
+establish macOS physical functionality for every ASUS hardware revision.
 
-Confirmed on macOS 26 (Tahoe), OpenCore 1.0.7, Intel: phone and audio
-(A2DP/HFP/AVRCP) connected, battery reporting, and HID.
+## Implementation and verification state
 
----
+- Implemented: ASUS native USB matching, RTL8761BU firmware/config selection,
+  ROM detection, HCI firmware transfer and upload diagnostics.
+- Build: see GitHub Actions; only call this compiled after a successful run and
+  a verified x86_64 Mach-O artifact.
+- Physical testing: not yet performed. Pairing, HID input, audio, reconnect and
+  sleep/wake require your adapter and Hackintosh. AirDrop/Continuity are not
+  claimed.
 
-## Status
+## Requirements and OpenCore
 
-| Feature | State |
-|---|---|
-| Firmware upload at boot | Works, automatic on every boot |
-| Controller adopted by macOS | Works (`THIRD_PARTY_DONGLE`, real BD_ADDR) |
-| Pairing and connecting | Works |
-| Audio (A2DP / HFP / AVRCP) and battery | Works |
-| HID (mice, keyboards) | Works |
-| Discovering brand-new devices | Limited. macOS runs only a short inquiry on this chip, so put a device in pairing mode and select it promptly. Already-paired devices reconnect fine. |
-| Apple Continuity (Handoff, AirDrop, Universal Clipboard) | Not supported. Requires genuine Apple Bluetooth/Wi-Fi hardware. |
+Requires macOS 26 Tahoe on Intel x86_64, OpenCore, Lilu and BlueToolFixup from
+[acidanthera/BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM). Use
+proper USB mapping and load in order: Lilu, BlueToolFixup, ASUSBT500Firmware.
+Do not inject other firmware loaders for the same controller.
 
-## Download
+Back up EFI and config.plist before installation. In `Kernel -> Add`, set
+BundlePath `ASUSBT500Firmware.kext`, ExecutablePath
+`Contents/MacOS/ASUSBT500Firmware`, PlistPath `Contents/Info.plist`,
+Arch `x86_64`, MinKernel `21.0.0`, Enabled `true`. Snapshot with
+ProperTree or add manually.
 
-- Prebuilt kext: latest `.kext` on the [Releases page](https://github.com/bennetzakaria/RTLBluetoothFirmware/releases).
-- Build from source: run `make` (see [Build](#build); the firmware is fetched automatically).
+Preserve current NVRAM. Some BlueToolFixup configurations use Data
+`bluetoothExternalDongleFailed=00` and
+`bluetoothInternalControllerInfo=0000000000000000000000000000` under
+`7C436110-AB2A-4BBB-A880-FE41995C9F82`, with the same names in NVRAM Delete.
+Apply only if current BlueToolFixup instructions or logs require them; don't
+blindly delete unrelated Bluetooth NVRAM. Avoid disabling SIP or other security
+features unless OpenCore specifically blocks injection, and retain original
+settings for rollback.
 
-This kext targets the TP-Link UB500 (Realtek RTL8761BU). If you would prefer
-Bluetooth with no kext at all, a CSR8510 dongle works natively on macOS. See
-[Hardware](#hardware) for options and compatibility.
+Install the compiled kext from the Actions ZIP to `EFI/OC/Kexts`, update
+OpenCore config, and reboot with the adapter connected. For rollback remove/disable
+the kext and revert only the NVRAM edits made for this test. If boot is blocked,
+use an OpenCore recovery USB to remove it.
 
-## Hardware
+## Firmware
 
-This kext supports the Realtek **RTL8761BU** only (USB `0x2357 / 0x0604`). Other
-chips need a different driver or none at all; other RTL8761BU dongles can work by
-adding their VID/PID to `Info.plist`.
+The Realtek binaries are not stored in this repository. The build fetches the
+`linux-firmware` RTL8761BU firmware and configuration and checks size, signature
+and SHA-256 against values published by
+[gevuz/RTL8761BTFirmware](https://github.com/gevuz/RTL8761BTFirmware). Separate
+Realtek firmware licensing applies; see that project's `LICENCE.rtlwifi_firmware.txt`.
 
-### Recommended
-
-| Adapter | Chip | macOS support | Link |
-|---|---|---|---|
-| TP-Link UB500 | RTL8761BU | this kext | [Amazon](https://www.amazon.com/dp/B09DMP6T22?tag=bennzo-20) |
-| CSR8510 A10 dongle | CSR8510 | native, no kext | [Amazon](https://www.amazon.com/s?k=csr8510+a10+bluetooth&tag=bennzo-20) |
-| Broadcom BCM20702 dongle | BCM20702 | BrcmPatchRAM3 | [Amazon](https://www.amazon.com/s?k=BCM20702+USB+Bluetooth&tag=bennzo-20) |
-
-Amazon occasionally ships a revised UB500 under the same listing. Confirm it
-reports PID `0x0604` (RTL8761BU) with `system_profiler SPUSBDataType` before
-relying on it.
-
-### Not compatible with this kext
-
-Different or newer chips, or Wi-Fi + Bluetooth combos:
-UB500 Plus ([B0DKFXGR21](https://www.amazon.com/dp/B0DKFXGR21?tag=bennzo-20)),
-UB600 ([B0GVPZ4P6B](https://www.amazon.com/dp/B0GVPZ4P6B?tag=bennzo-20)),
-UB400 ([B07V1SZCY6](https://www.amazon.com/dp/B07V1SZCY6?tag=bennzo-20)),
-Archer T2UB ([B0BJ7XJ27X](https://www.amazon.com/dp/B0BJ7XJ27X?tag=bennzo-20)),
-Archer TX10UB ([B0F9CNQN42](https://www.amazon.com/dp/B0F9CNQN42?tag=bennzo-20)).
-
-Accessory: a short [USB 2.0 extension cable](https://www.amazon.com/s?k=USB+2.0+extension+cable&tag=bennzo-20)
-helps if a rear USB-2 port is awkward to reach.
-
-<sub>Some links above are Amazon affiliate links; a purchase may earn the maintainer a small commission at no additional cost to you. Verify chipset compatibility before buying.</sub>
-
-## Requirements
-
-- macOS 12 (Monterey) – 26 (Tahoe), Intel `x86_64`
-- **OpenCore** with kext injection
-- **[Lilu](https://github.com/acidanthera/Lilu)** + **[BlueToolFixup](https://github.com/acidanthera/BrcmPatchRAM)** (BlueToolFixup is what lets `bluetoothd` accept a non-Apple controller — required)
-- `SecureBootModel = Disabled` in your OpenCore config (this kext is ad-hoc signed), which is standard for kext-injection hackintoshes
-- **Xcode Command Line Tools** (or full Xcode) to build
-
----
-
-## Build
+## Diagnostics
 
 ```sh
-git clone https://github.com/<you>/RTLBluetoothFirmware.git
-cd RTLBluetoothFirmware
-make
+sudo ./scripts/collect-diagnostics.sh
+sudo log show --last boot --style compact --predicate 'eventMessage CONTAINS "ASUSBT500Firmware"'
+system_profiler SPUSBDataType
+system_profiler SPBluetoothDataType
 ```
 
-`make` automatically downloads the Realtek firmware (`rtl8761bu_fw.bin` +
-`rtl8761bu_config.bin`) from kernel.org's `linux-firmware`, embeds it into the
-kext, compiles, and ad-hoc signs. The firmware blobs are **not** redistributed in
-this repo (Realtek's license) — they're fetched at build time.
+Follow `docs/HARDWARE_TESTING.md`. Firmware upload success proves initialization
+only, not pairing or working Bluetooth connectivity.
 
-Result: `RTLBluetoothFirmware.kext`.
+## Attribution and license
 
-## Install (OpenCore)
-
-1. Mount your OpenCore EFI:
-   ```sh
-   sudo diskutil mount diskXsY        # your EFI partition
-   ```
-2. Copy the kext:
-   ```sh
-   cp -R RTLBluetoothFirmware.kext /Volumes/EFI/EFI/OC/Kexts/
-   ```
-3. Add it to `config.plist → Kernel → Add` (ProperTree OC Snapshot, or by hand):
-   - `BundlePath` = `RTLBluetoothFirmware.kext`
-   - `ExecutablePath` = `Contents/MacOS/RTLBluetoothFirmware`
-   - `PlistPath` = `Contents/Info.plist`
-   - `MinKernel` = `21.0.0`, `Enabled` = `true`, `Arch` = `x86_64`
-   - Load order: after `Lilu` and `BlueToolFixup`.
-4. **First-time only — clear the stale Bluetooth blacklist.** If you previously
-   ran the firmware-less dongle, macOS set `bluetoothExternalDongleFailed`. Add
-   these to `config.plist → NVRAM → Delete` under GUID
-   `7C436110-AB2A-4BBB-A880-FE41995C9F82`:
-   `bluetoothExternalDongleFailed`, `bluetoothInternalControllerInfo`,
-   `bluetoothHostControllerSwitchBehavior`.
-5. Reboot **with the dongle plugged in** (a USB-2 port is ideal).
-
-The `scripts/` helpers automate install + verification — read them before running;
-they touch your EFI.
-
-## Verify
-
-```sh
-log show --last boot --predicate 'eventMessage CONTAINS "RTLBluetoothFirmware"'
-system_profiler SPBluetoothDataType | grep -iE "Firmware|Chipset|Address|State"
-```
-Good = the log shows `download complete`, and **Firmware Version is NOT** the ROM
-identity `0x8761 / 0x000B` (it becomes the patch version, e.g. `0xDFC6D922`).
-
----
-
-## How it works
-
-1. Matches the UB500 `IOUSBHostDevice` early in boot (own `IOMatchCategory`,
-   before `bluetoothd`).
-2. Sets configuration, opens the HCI interface + interrupt-IN pipe.
-3. `HCI Read Local Version` → detects ROM mode; on a warm reboot, sends the Realtek
-   vendor reset (`0xFC66`) to drop back to ROM.
-4. Parses the `Realtech` epatch container, picks the patch for this ROM version,
-   appends the config blob (mirrors `rtlbt_parse_firmware` in `btrtl.c`).
-5. Uploads it in 252-byte fragments via `0xFC20`, then `HCI Reset`.
-6. Closes all USB handles and releases the device — `bluetoothd` (via BlueToolFixup)
-   then drives it as a standard USB HCI controller.
-
-## Known limitations
-
-- **Discovering new devices** is finicky (see table). Paired devices reconnect fine.
-- **Sleep/wake**: if USB power is cut, the volatile firmware is lost — replug or
-  reboot re-patches it.
-- **Continuity** features need real Apple hardware; not fixable here.
-
-## Credits
-
-- Linux kernel `drivers/bluetooth/btrtl.c` & `btusb.c` — the protocol reference (GPL-2.0).
-- [`linux-firmware`](https://gitlab.com/kernel-firmware/linux-firmware) `rtl_bt/` — the firmware blobs.
-- [OpenIntelWireless/IntelBluetoothFirmware](https://github.com/OpenIntelWireless/IntelBluetoothFirmware) — the "upload-then-handoff" IOKit pattern.
-- [acidanthera](https://github.com/acidanthera) — Lilu & BlueToolFixup.
-
-## License
-
-**GPL-2.0-or-later.** The firmware-upload protocol is derived from the GPL-2.0
-Linux `btrtl` driver; this kext is an independent IOKit implementation of it.
-See [LICENSE](LICENSE).
-
-## Disclaimer
-
-Experimental, community-built, provided as-is. Kernel extensions can crash or
-prevent boot. The kext only matches the UB500's `VID/PID`, so if anything misbehaves
-at boot, **unplug the dongle** and it's inert. Use at your own risk.
+Derived loader code: bennetzakaria/RTLBluetoothFirmware, GPL-2.0-or-later.
+Protocol reference: Linux kernel `btrtl.c` / `btusb.c`, GPL-2.0.
+Lilu and BlueToolFixup copyrights and licenses remain with acidanthera. See
+[LICENSE](LICENSE) and linked upstream repositories.

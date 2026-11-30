@@ -2,9 +2,9 @@
 #pragma once
 
 /*
- * RTLBluetoothFirmware.hpp
+ * ASUSBT500Firmware.hpp
  *
- * Firmware loader for the TP-Link UB500 (Realtek RTL8761BU) Bluetooth
+ * Firmware loader for the ASUS USB-BT500 (Realtek RTL8761BU) Bluetooth
  * USB adapter on macOS 12+ (OpenCore hackintosh).
  *
  * Protocol mirrors the Linux kernel driver drivers/bluetooth/btrtl.c.
@@ -28,7 +28,7 @@
 #include <IOKit/usb/IOUSBHostPipe.h>
 #include <libkern/OSByteOrder.h>
 
-#define DRV "RTLBluetoothFirmware"
+#define DRV "ASUSBT500Firmware"
 
 // ─── Standard HCI opcodes ─────────────────────────────────────────────────────
 #define HCI_OP_READ_LOCAL_VERSION   0x1001
@@ -78,8 +78,8 @@ struct RtlLocalVersion {
 
 #pragma pack(pop)
 
-class RTLBluetoothFirmware : public IOService {
-    OSDeclareDefaultStructors(RTLBluetoothFirmware)
+class ASUSBT500Firmware : public IOService {
+    OSDeclareDefaultStructors(ASUSBT500Firmware)
 
 public:
     bool    start(IOService *provider)  override;

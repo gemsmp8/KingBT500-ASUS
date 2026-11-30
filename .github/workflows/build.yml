@@ -1,93 +1,65 @@
-name: Build RTLBluetoothFirmware Kext
-
+name: Build ASUS BT500 macOS kext
 on:
   push:
-    branches: [ main, master ]
+    branches: [main]
   pull_request:
-    branches: [ main, master ]
+    branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: write
 jobs:
   build:
-    runs-on: macos-latest
-
+    runs-on: macos-15-intel
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Check environment
+      - uses: actions/checkout@v4
+      - name: Toolchain
         run: |
-          echo "Xcode version:"
-          xcode-select -p
-          echo ""
-          echo "clang++ version:"
-          clang++ --version
-          echo ""
-          echo "python3 version:"
-          python3 --version
-
-      - name: Build kext
+          sw_vers
+          uname -m
+          xcodebuild -version
+      - name: Build
         run: |
-          make clean && make 2>&1 | tee build.log
-          BUILD_RESULT=${PIPESTATUS[0]}
-          if [ $BUILD_RESULT -ne 0 ]; then
-            echo "BUILD FAILED: Exit code $BUILD_RESULT"
-            exit 1
-          fi
-
-      - name: Verify kext bundle exists
+          set -o pipefail
+          make clean
+          make 2>&1 | tee build.log
+      - name: Validate kext
         run: |
-          if [ ! -d "RTLBluetoothFirmware.kext" ]; then
-            echo "ERROR: Kext bundle not found at RTLBluetoothFirmware.kext"
-            exit 1
-          fi
-          echo "✓ Kext bundle exists"
-
-      - name: Verify binary architecture
+          set -euo pipefail
+          B=ASUSBT500Firmware.kext
+          BIN="$B/Contents/MacOS/ASUSBT500Firmware"
+          test -f "$BIN"
+          plutil -lint "$B/Contents/Info.plist"
+          file "$BIN" | tee macho.txt
+          file "$BIN" | grep -q 'x86_64'
+          lipo -verify_arch x86_64 "$BIN"
+          nm -arch x86_64 "$BIN" | grep -q '_kmod_info'
+          /usr/libexec/PlistBuddy -c 'Print :OSBundleLibraries:com.apple.iokit.IOUSBHostFamily' "$B/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :IOKitPersonalities:ASUS_USB_BT500_RTL8761BUV:idVendor' "$B/Contents/Info.plist" | grep -q 2821
+          /usr/libexec/PlistBuddy -c 'Print :IOKitPersonalities:ASUS_USB_BT500_RTL8761BUV:idProduct' "$B/Contents/Info.plist" | grep -q 6414
+          shasum -a 256 "$BIN" > ASUSBT500Firmware.sha256
+      - name: Package
         run: |
-          BINARY="RTLBluetoothFirmware.kext/Contents/MacOS/RTLBluetoothFirmware"
-          if [ ! -f "$BINARY" ]; then
-            echo "ERROR: Binary not found at $BINARY"
-            exit 1
-          fi
-          FILE_OUTPUT=$(file "$BINARY")
-          echo "Binary file type: $FILE_OUTPUT"
-          if ! echo "$FILE_OUTPUT" | grep -q "x86_64"; then
-            echo "ERROR: Binary is not x86_64"
-            exit 1
-          fi
-          echo "✓ Binary is x86_64 Mach-O"
-
-      - name: Verify kernel module symbol
-        run: |
-          BINARY="RTLBluetoothFirmware.kext/Contents/MacOS/RTLBluetoothFirmware"
-          NM_OUTPUT=$(nm "$BINARY" | grep _kmod_info)
-          if [ -z "$NM_OUTPUT" ]; then
-            echo "ERROR: _kmod_info symbol not found"
-            exit 1
-          fi
-          echo "✓ _kmod_info symbol present:"
-          echo "$NM_OUTPUT"
-
-      - name: Generate SHA256 checksum
-        run: |
-          shasum -a 256 RTLBluetoothFirmware.kext/Contents/MacOS/RTLBluetoothFirmware > RTLBluetoothFirmware.sha256
-          cat RTLBluetoothFirmware.sha256
-
-      - name: Upload artifacts (on success)
-        if: success()
-        uses: actions/upload-artifact@v4
+          mkdir -p package
+          cp -R ASUSBT500Firmware.kext README.md LICENSE docs scripts package/
+          ditto -c -k --sequesterRsrc --keepParent package ASUSBT500-Tahoe-x86_64.zip
+      - uses: actions/upload-artifact@v4
         with:
-          name: RTLBluetoothFirmware-kext
+          name: ASUSBT500-Tahoe-x86_64
           path: |
-            RTLBluetoothFirmware.kext/
-            RTLBluetoothFirmware.sha256
-          retention-days: 30
-
-      - name: Upload build log (always)
-        if: always()
+            ASUSBT500-Tahoe-x86_64.zip
+            ASUSBT500Firmware.sha256
+            build.log
+          retention-days: 90
+      - name: Create experimental prerelease
+        if: github.event_name != 'pull_request' && success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=experimental-${GITHUB_SHA::12}
+          gh release create "$TAG" ASUSBT500-Tahoe-x86_64.zip ASUSBT500Firmware.sha256 --prerelease --title "Experimental ASUS BT500 ${GITHUB_SHA::12}" --notes "Automated x86_64 macOS build. No physical ASUS adapter verification is implied."
+      - name: Preserve build log on failure
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: ASUSBT500-build-failure-log
           path: build.log
-          retention-days: 7

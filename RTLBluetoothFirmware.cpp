@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * RTLBluetoothFirmware.cpp
+ * ASUSBT500Firmware.cpp
  *
- * IOKit kext — uploads Realtek RTL8761BU firmware to the TP-Link UB500
+ * IOKit kext — uploads Realtek RTL8761BU firmware to the ASUS USB-BT500
  * Bluetooth dongle so the macOS 12+ userspace Bluetooth stack (bluetoothd,
  * patched by BlueToolFixup) can drive it as a standard HCI controller.
  *
@@ -14,15 +14,15 @@
 #include <kern/clock.h>
 
 #define super IOService
-OSDefineMetaClassAndStructors(RTLBluetoothFirmware, IOService)
+OSDefineMetaClassAndStructors(ASUSBT500Firmware, IOService)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lifecycle
 // ─────────────────────────────────────────────────────────────────────────────
 
-bool RTLBluetoothFirmware::start(IOService *provider)
+bool ASUSBT500Firmware::start(IOService *provider)
 {
-    IOLog(DRV ": start — TP-Link UB500 (RTL8761BU) firmware loader\n");
+    IOLog(DRV ": start — ASUS USB-BT500 (RTL8761BUV) firmware loader\n");
 
     if (!super::start(provider)) {
         IOLog(DRV ": super::start failed\n");
@@ -53,19 +53,19 @@ bool RTLBluetoothFirmware::start(IOService *provider)
     return true;
 }
 
-void RTLBluetoothFirmware::stop(IOService *provider)
+void ASUSBT500Firmware::stop(IOService *provider)
 {
     closeUSB();
     super::stop(provider);
 }
 
-void RTLBluetoothFirmware::free()
+void ASUSBT500Firmware::free()
 {
     closeUSB();
     super::free();
 }
 
-bool RTLBluetoothFirmware::isRomMode(const RtlLocalVersion &v) const
+bool ASUSBT500Firmware::isRomMode(const RtlLocalVersion &v) const
 {
     return v.lmpSubver == RTL8761BU_ROM_LMP_SUBVER &&
            v.hciRev    == RTL8761BU_ROM_HCI_REV   &&
@@ -76,7 +76,7 @@ bool RTLBluetoothFirmware::isRomMode(const RtlLocalVersion &v) const
 // High-level firmware upload flow (mirrors btrtl_initialize + download)
 // ─────────────────────────────────────────────────────────────────────────────
 
-IOReturn RTLBluetoothFirmware::runFirmwareUpload()
+IOReturn ASUSBT500Firmware::runFirmwareUpload()
 {
     IOReturn        ret;
     RtlLocalVersion ver = {};
@@ -167,7 +167,7 @@ IOReturn RTLBluetoothFirmware::runFirmwareUpload()
 // USB setup / teardown
 // ─────────────────────────────────────────────────────────────────────────────
 
-IOReturn RTLBluetoothFirmware::openUSB(IOService *provider)
+IOReturn ASUSBT500Firmware::openUSB(IOService *provider)
 {
     m_device = OSDynamicCast(IOUSBHostDevice, provider);
     if (!m_device) {
@@ -238,7 +238,7 @@ IOReturn RTLBluetoothFirmware::openUSB(IOService *provider)
     return kIOReturnSuccess;
 }
 
-bool RTLBluetoothFirmware::findHCIInterface()
+bool ASUSBT500Firmware::findHCIInterface()
 {
     OSIterator *iter = m_device->getChildIterator(gIOServicePlane);
     if (!iter)
@@ -272,7 +272,7 @@ bool RTLBluetoothFirmware::findHCIInterface()
     return m_interface != nullptr;
 }
 
-bool RTLBluetoothFirmware::findInterruptInPipe()
+bool ASUSBT500Firmware::findInterruptInPipe()
 {
     const StandardUSB::ConfigurationDescriptor *cfgDesc =
         m_interface->getConfigurationDescriptor();
@@ -297,7 +297,7 @@ bool RTLBluetoothFirmware::findInterruptInPipe()
     return m_intInPipe != nullptr;
 }
 
-void RTLBluetoothFirmware::closeUSB()
+void ASUSBT500Firmware::closeUSB()
 {
     if (m_intInPipe) {
         // Synchronous abort drains any pending interrupt completion (which
@@ -333,7 +333,7 @@ void RTLBluetoothFirmware::closeUSB()
 // HCI transport primitives
 // ─────────────────────────────────────────────────────────────────────────────
 
-IOReturn RTLBluetoothFirmware::hciCmd(uint16_t opcode,
+IOReturn ASUSBT500Firmware::hciCmd(uint16_t opcode,
                                       const void *params,
                                       uint8_t paramLen)
 {
@@ -358,11 +358,11 @@ IOReturn RTLBluetoothFirmware::hciCmd(uint16_t opcode,
 
 // Completion for the async interrupt-IN read. Runs on the USB work loop;
 // records the result and wakes the (gated) caller blocked in commandSleep.
-void RTLBluetoothFirmware::evtCompletion(void *owner, void *,
+void ASUSBT500Firmware::evtCompletion(void *owner, void *,
                                          IOReturn status,
                                          uint32_t bytesTransferred)
 {
-    RTLBluetoothFirmware *me = static_cast<RTLBluetoothFirmware *>(owner);
+    ASUSBT500Firmware *me = static_cast<ASUSBT500Firmware *>(owner);
     me->m_evtStatus    = status;
     me->m_evtActualLen = bytesTransferred;
     me->m_evtInFlight  = false;
@@ -373,11 +373,11 @@ void RTLBluetoothFirmware::evtCompletion(void *owner, void *,
 // Runs holding the command gate: issue one async interrupt read and wait up
 // to EVT_TIMEOUT_MS for its completion. On timeout, abort the pipe and wait
 // for the (forced) completion so the buffer is never written after we return.
-IOReturn RTLBluetoothFirmware::gatedEvtRead(void *, void *, void *, void *)
+IOReturn ASUSBT500Firmware::gatedEvtRead(void *, void *, void *, void *)
 {
     IOUSBHostCompletion c;
     c.owner     = this;
-    c.action    = &RTLBluetoothFirmware::evtCompletion;
+    c.action    = &ASUSBT500Firmware::evtCompletion;
     c.parameter = nullptr;
 
     m_evtStatus    = kIOReturnTimeout;
@@ -406,7 +406,7 @@ IOReturn RTLBluetoothFirmware::gatedEvtRead(void *, void *, void *, void *)
     return m_evtStatus;
 }
 
-IOReturn RTLBluetoothFirmware::hciEvt(uint8_t *buf,
+IOReturn ASUSBT500Firmware::hciEvt(uint8_t *buf,
                                       uint32_t bufCap,
                                       uint32_t *outLen)
 {
@@ -415,7 +415,7 @@ IOReturn RTLBluetoothFirmware::hciEvt(uint8_t *buf,
 
     IOReturn ret = m_cmdGate->runAction(
         OSMemberFunctionCast(IOCommandGate::Action, this,
-                             &RTLBluetoothFirmware::gatedEvtRead),
+                             &ASUSBT500Firmware::gatedEvtRead),
         nullptr, nullptr, nullptr, nullptr);
     if (ret != kIOReturnSuccess)
         return ret;
@@ -429,7 +429,7 @@ IOReturn RTLBluetoothFirmware::hciEvt(uint8_t *buf,
     return kIOReturnSuccess;
 }
 
-IOReturn RTLBluetoothFirmware::hciCmdSync(uint16_t opcode,
+IOReturn ASUSBT500Firmware::hciCmdSync(uint16_t opcode,
                                           const void *params, uint8_t paramLen,
                                           uint8_t *evtBuf, uint32_t evtCap,
                                           uint32_t *evtLen)
@@ -485,7 +485,7 @@ IOReturn RTLBluetoothFirmware::hciCmdSync(uint16_t opcode,
 // Realtek protocol (mirrors btrtl.c)
 // ─────────────────────────────────────────────────────────────────────────────
 
-IOReturn RTLBluetoothFirmware::readLocalVersion(RtlLocalVersion *out)
+IOReturn ASUSBT500Firmware::readLocalVersion(RtlLocalVersion *out)
 {
     uint8_t  evt[EVT_BUF_CAP] = {};
     uint32_t len = 0;
@@ -507,7 +507,7 @@ IOReturn RTLBluetoothFirmware::readLocalVersion(RtlLocalVersion *out)
     return kIOReturnSuccess;
 }
 
-IOReturn RTLBluetoothFirmware::rtlReadRomVersion(uint8_t *outVersion)
+IOReturn ASUSBT500Firmware::rtlReadRomVersion(uint8_t *outVersion)
 {
     uint8_t  evt[EVT_BUF_CAP] = {};
     uint32_t len = 0;
@@ -532,7 +532,7 @@ IOReturn RTLBluetoothFirmware::rtlReadRomVersion(uint8_t *outVersion)
  * 4 bytes, and append rtl8761bu_config.bin.
  * Mirrors rtlbt_parse_firmware() + btrtl_setup_rtl8723b() in btrtl.c.
  */
-IOReturn RTLBluetoothFirmware::buildDownloadImage(uint8_t romVersion,
+IOReturn ASUSBT500Firmware::buildDownloadImage(uint8_t romVersion,
                                                   uint8_t **outBuf,
                                                   uint32_t *outLen)
 {
@@ -629,7 +629,7 @@ IOReturn RTLBluetoothFirmware::buildDownloadImage(uint8_t romVersion,
     return kIOReturnSuccess;
 }
 
-IOReturn RTLBluetoothFirmware::rtlDownload(const uint8_t *data, uint32_t len)
+IOReturn ASUSBT500Firmware::rtlDownload(const uint8_t *data, uint32_t len)
 {
     // Mirrors rtl_download_firmware(): fragment count includes a final
     // (possibly empty) fragment carrying the 0x80 end-marker index.
